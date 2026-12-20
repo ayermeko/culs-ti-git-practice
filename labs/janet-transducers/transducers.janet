@@ -1,7 +1,4 @@
-# Run from the repository root: janet labs/janet-transducers/transducers.janet
-# Complete the functions and tables marked TODO, in order.
-
-# The parity DFA from Lecture 7.
+# parity dfa
 (def start :even)
 (def transitions
   {:even {48 :even 49 :odd}
@@ -16,44 +13,68 @@
 (defn parity-symbol [state]
   (if (= state :even) "E" "O"))
 
-# 1. Mealy parity: after each byte, the symbol of the state entered.
+# 1 mealy parity
 (defn mealy-parity [input]
-  # TODO: var, a fresh @"" buffer, each, step, buffer/push-string, string.
-  (error "Complete mealy-parity"))
+  (var state start)
+  (def output @"")
+  (each byte input
+    (set state (step state byte))
+    (buffer/push-string output (parity-symbol state)))
+  (string output))
 
-# 2. Moore parity: the start state's symbol, then one per state entered.
+# 2 moore parity
 (defn moore-parity [input]
-  # TODO: like mealy-parity, with one append before the loop.
-  (error "Complete moore-parity"))
+  (var state start)
+  (def output @"")
+  (buffer/push-string output (parity-symbol state))
+  (each byte input
+    (set state (step state byte))
+    (buffer/push-string output (parity-symbol state)))
+  (string output))
 
-# 3. Any Mealy machine: each cell of its table is [next-state output].
+# 3 any mealy machine
 (def copier
   {:start :q
    :table {:q {48 [:q "0"] 49 [:q "1"]}}})
 
 (defn run-mealy [machine input]
-  # TODO: start at (machine :start); look up each cell in (machine :table);
-  # raise "Expected 0 or 1" when the cell is missing.
-  (error "Complete run-mealy"))
+  (var state (machine :start))
+  (def output @"")
+  (each byte input
+    (def cell (get-in machine [:table state byte]))
+    (if (nil? cell)
+      (error "Expected 0 or 1"))
+    (def [next-state out] cell)
+    (set state next-state)
+    (buffer/push-string output out))
+  (string output))
 
-# 4. Parity as a Mealy table.
+# 4 parity as a mealy table
 (def parity-machine
   {:start :even
-   :table {:even {}  # TODO: [next-state output] for byte 48 and byte 49
-           :odd  {}}})
+   :table {:even {48 [:even "E"] 49 [:odd  "O"]}
+           :odd  {48 [:odd  "O"] 49 [:even "E"]}}})
 
-# 5. Bonus: a Moore machine names an output for each state.
+# 5 bonus moore copier
 (def moore-copier
   {:start :q0
    :outputs {:q0 "0" :q1 "1"}
-   :transitions {:q0 {}  # TODO: the next state for byte 48 and byte 49
-                 :q1 {}}})
+   :transitions {:q0 {48 :q0 49 :q1}
+                 :q1 {48 :q0 49 :q1}}})
 
 (defn run-moore [machine input]
-  # TODO (bonus): emit the start state's output, then one per state entered.
-  nil)
+  (var state (machine :start))
+  (def output @"")
+  (buffer/push-string output (get-in machine [:outputs state]))
+  (each byte input
+    (def next-state (get-in machine [:transitions state byte]))
+    (if (nil? next-state)
+      (error "Expected 0 or 1"))
+    (set state next-state)
+    (buffer/push-string output (get-in machine [:outputs state])))
+  (string output))
 
-# Checks. You do not need to change anything below.
+# checks
 
 (defn words
   "Every binary word up to `max-len` long, the empty one first."
